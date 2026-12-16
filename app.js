@@ -12,6 +12,19 @@ let activeQuestions = [];
 let activeMode = "multiple-choice";
 let activeCategory = "all";
 
+// Fragen und Antworten zufällig mischen
+function shuffleArray(array) {
+    const shuffled = [...array];
+  
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+  
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+  
+    return shuffled;
+  }
+
 // Gespeicherte Fehler laden
 function loadMistakes() {
   try {
@@ -84,12 +97,14 @@ function startGame(mode) {
   }
 
   if (mode === "oral-exam") {
-    activeQuestions = [...questions];
+    activeQuestions = shuffleArray(questions);
     showOralQuestion();
   }
 
   if (mode === "mistakes") {
-    activeQuestions = questions.filter(q => mistakeIds.includes(q.id));
+    activeQuestions = shuffleArray(
+        questions.filter(q => mistakeIds.includes(q.id))
+      );
 
     if (activeQuestions.length === 0) {
       showEmptyMistakes();
@@ -136,10 +151,11 @@ function startQuiz(category) {
   activeMode = "multiple-choice";
   activeCategory = category;
 
-  activeQuestions = category === "all"
-    ? [...questions]
-    : questions.filter(q => q.category === category);
-
+  activeQuestions = shuffleArray(
+    category === "all"
+      ? questions
+      : questions.filter(q => q.category === category)
+  );
   currentQuestion = 0;
   score = 0;
 
@@ -161,6 +177,13 @@ function startQuiz(category) {
 function showQuestion() {
   const q = activeQuestions[currentQuestion];
 
+  const shuffledAnswers = shuffleArray(
+    q.answers.map((answer, index) => ({
+      text: answer,
+      originalIndex: index
+    }))
+  );
+  
   app.innerHTML = `
     <section class="quiz">
       ${backButton()}
@@ -169,11 +192,12 @@ function showQuestion() {
       <h2>${q.question}</h2>
 
       <div class="answers">
-        ${q.answers.map((answer, index) => `
-          <button class="answer" data-index="${index}">
-            ${answer}
-          </button>
-        `).join("")}
+      ${shuffledAnswers.map(answer => `
+      <button class="answer" data-index="${answer.originalIndex}">
+        ${answer.text}
+      </button>
+    `).join("")}
+    
       </div>
 
       <div id="feedback"></div>
