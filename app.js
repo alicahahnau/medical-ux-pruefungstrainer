@@ -82,6 +82,26 @@ function backButton() {
   `;
 }
 
+function progressBar() {
+    const total = activeQuestions.length;
+    const current = currentQuestion + 1;
+    const progress = (current / total) * 100;
+  
+    return `
+      <div class="quiz-progress">
+        <div class="progress-info">
+          <span>Frage ${current} von ${total}</span>
+          <span>${Math.round(progress)} %</span>
+        </div>
+  
+        <div class="progress-track">
+          <div class="progress-fill" style="width: ${progress}%"></div>
+        </div>
+      </div>
+    `;
+  }
+  
+
 function goHome() {
   location.reload();
 }
@@ -188,9 +208,9 @@ function showQuestion() {
     <section class="quiz">
       ${backButton()}
 
-      <p>Frage ${currentQuestion + 1} von ${activeQuestions.length}</p>
+      ${progressBar()}
       <h2>${q.question}</h2>
-
+      
       <div class="answers">
       ${shuffledAnswers.map(answer => `
       <button class="answer" data-index="${answer.originalIndex}">
@@ -339,9 +359,9 @@ function showOralQuestion() {
     <section class="quiz">
       ${backButton()}
 
-      <p>Frage ${currentQuestion + 1} von ${activeQuestions.length}</p>
+      ${progressBar()}
       <h2>${q.question}</h2>
-
+      
       <p>Beantworte die Frage laut in eigenen Worten.</p>
 
       <button id="show-answer">Musterantwort anzeigen</button>
