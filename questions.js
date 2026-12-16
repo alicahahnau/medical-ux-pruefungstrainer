@@ -1,5 +1,6 @@
 const questions = [
     {
+      id: "q001",
       question: "Was versteht man unter Verifizierung?",
       answers: [
         "Die Überprüfung, ob festgelegte Anforderungen erfüllt sind.",
@@ -13,6 +14,7 @@ const questions = [
     },
   
     {
+      id: "q002",
       question: "Was ist eine formative Evaluation?",
       answers: [
         "Eine abschließende Prüfung des fertigen Produkts.",
@@ -26,6 +28,7 @@ const questions = [
     },
   
     {
+      id: "q003",
       question: "Was ist ein Low-Fidelity-Prototyp?",
       answers: [
         "Ein vollständig funktionsfähiges Serienprodukt.",
@@ -38,6 +41,7 @@ const questions = [
       category: "prototyping"
     }
   ];
+  
   
   
   

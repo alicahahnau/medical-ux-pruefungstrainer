@@ -9,6 +9,39 @@ const learning = document.getElementById("learning");
 let currentQuestion = 0;
 let score = 0;
 let activeQuestions = [];
+let activeMode = "multiple-choice";
+let activeCategory = "all";
+
+// Gespeicherte Fehler laden
+function loadMistakes() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("medicalUxMistakes"));
+    return Array.isArray(saved) ? saved : [];
+  } catch {
+    return [];
+  }
+}
+
+let mistakeIds = loadMistakes();
+
+// Fehlerliste speichern
+function saveMistakes() {
+  localStorage.setItem("medicalUxMistakes", JSON.stringify(mistakeIds));
+}
+
+// Frage als Fehler speichern
+function addMistake(id) {
+  if (!mistakeIds.includes(id)) {
+    mistakeIds.push(id);
+    saveMistakes();
+  }
+}
+
+// Frage aus Fehlerliste entfernen
+function removeMistake(id) {
+  mistakeIds = mistakeIds.filter(savedId => savedId !== id);
+  saveMistakes();
+}
 
 // Lernmodi auswählen
 multipleChoice.addEventListener("click", () => {
@@ -36,26 +69,37 @@ function backButton() {
   `;
 }
 
-// Zurück zur Startseite
 function goHome() {
   location.reload();
 }
 
 // Spielmodus starten
 function startGame(mode) {
+  activeMode = mode;
+  currentQuestion = 0;
+  score = 0;
+
   if (mode === "multiple-choice") {
     showCategorySelection();
-  } else if (mode === "oral-exam") {
+  }
+
+  if (mode === "oral-exam") {
     activeQuestions = [...questions];
-    currentQuestion = 0;
-    score = 0;
     showOralQuestion();
-  } else {
-    alert("Diesen Lernmodus entwickeln wir als Nächstes.");
+  }
+
+  if (mode === "mistakes") {
+    activeQuestions = questions.filter(q => mistakeIds.includes(q.id));
+
+    if (activeQuestions.length === 0) {
+      showEmptyMistakes();
+    } else {
+      showQuestion();
+    }
   }
 }
 
-// Themenauswahl für Multiple Choice
+// Themenauswahl
 function showCategorySelection() {
   app.innerHTML = `
     <section class="quiz">
@@ -89,6 +133,9 @@ function showCategorySelection() {
 
 // Quiz mit ausgewähltem Thema starten
 function startQuiz(category) {
+  activeMode = "multiple-choice";
+  activeCategory = category;
+
   activeQuestions = category === "all"
     ? [...questions]
     : questions.filter(q => q.category === category);
@@ -102,14 +149,8 @@ function startQuiz(category) {
         ${backButton()}
         <h2>Keine Fragen vorhanden</h2>
         <p>Für dieses Thema gibt es noch keine Fragen.</p>
-        <button id="restart">Thema wechseln</button>
       </section>
     `;
-
-    document.getElementById("restart").addEventListener("click", () => {
-      showCategorySelection();
-    });
-
     return;
   }
 
@@ -146,16 +187,24 @@ function showQuestion() {
   });
 }
 
-// Multiple-Choice-Antwort prüfen
+// Antwort prüfen
 function checkAnswer(selected) {
   const q = activeQuestions[currentQuestion];
-  const feedback = document.getElementById("feedback");
   const info = lerninhalte[q.topic];
+  const feedback = document.getElementById("feedback");
 
   const isCorrect = selected === q.correct;
 
   if (isCorrect) {
     score++;
+
+    // Im Fehlertraining richtig beantwortet:
+    // Fehler aus der Liste entfernen
+    if (activeMode === "mistakes") {
+      removeMistake(q.id);
+    }
+  } else {
+    addMistake(q.id);
   }
 
   document.querySelectorAll(".answer").forEach(button => {
@@ -176,10 +225,7 @@ function checkAnswer(selected) {
     </p>
 
     ${!isCorrect ? `
-      <p>
-        <strong>Richtige Antwort:</strong>
-        ${q.answers[q.correct]}
-      </p>
+      <p><strong>Richtige Antwort:</strong> ${q.answers[q.correct]}</p>
     ` : ""}
 
     <div class="learning-info">
@@ -203,31 +249,44 @@ function checkAnswer(selected) {
   });
 }
 
-// Multiple-Choice-Ergebnis anzeigen
+// Quiz-Ergebnis
 function showResult() {
   app.innerHTML = `
     <section class="quiz">
       ${backButton()}
 
       <h2>Quiz abgeschlossen!</h2>
-
-      <p>
-        Du hast ${score} von ${activeQuestions.length}
-        Fragen richtig beantwortet.
-      </p>
+      <p>Du hast ${score} von ${activeQuestions.length}
+      Fragen richtig beantwortet.</p>
 
       <button id="restart">Erneut spielen</button>
     </section>
   `;
 
   document.getElementById("restart").addEventListener("click", () => {
-    currentQuestion = 0;
-    score = 0;
-    showQuestion();
+    if (activeMode === "mistakes") {
+      startGame("mistakes");
+    } else {
+      startQuiz(activeCategory);
+    }
   });
 }
 
-// Lernskript anzeigen
+// Ansicht, wenn keine Fehler gespeichert sind
+function showEmptyMistakes() {
+  app.innerHTML = `
+    <section class="quiz">
+      ${backButton()}
+
+      <h2>Keine Fehler vorhanden!</h2>
+      <p>Du hast aktuell keine Fragen im Fehlertraining.</p>
+      <p>Beantworte Fragen im Multiple-Choice-Quiz oder
+      in der mündlichen Prüfung, um hier gezielt zu üben.</p>
+    </section>
+  `;
+}
+
+// Lernskript
 function showLearning() {
   app.innerHTML = `
     <section class="quiz">
@@ -248,7 +307,7 @@ function showLearning() {
   `;
 }
 
-// Mündliche Prüfungsfrage anzeigen
+// Mündliche Prüfung
 function showOralQuestion() {
   const q = activeQuestions[currentQuestion];
 
@@ -261,10 +320,7 @@ function showOralQuestion() {
 
       <p>Beantworte die Frage laut in eigenen Worten.</p>
 
-      <button id="show-answer">
-        Musterantwort anzeigen
-      </button>
-
+      <button id="show-answer">Musterantwort anzeigen</button>
       <div id="oral-feedback"></div>
     </section>
   `;
@@ -274,7 +330,7 @@ function showOralQuestion() {
   });
 }
 
-// Musterantwort der mündlichen Prüfung anzeigen
+// Musterantwort anzeigen
 function showOralAnswer() {
   const q = activeQuestions[currentQuestion];
   const info = lerninhalte[q.topic];
@@ -303,11 +359,12 @@ function showOralAnswer() {
   });
 
   document.getElementById("not-known").addEventListener("click", () => {
+    addMistake(q.id);
     nextOralQuestion();
   });
 }
 
-// Nächste mündliche Frage oder Ergebnis anzeigen
+// Nächste mündliche Frage
 function nextOralQuestion() {
   currentQuestion++;
 
@@ -319,11 +376,8 @@ function nextOralQuestion() {
         ${backButton()}
 
         <h2>Mündliche Prüfung abgeschlossen!</h2>
-
-        <p>
-          Du hast ${score} von ${activeQuestions.length}
-          Fragen gewusst.
-        </p>
+        <p>Du hast ${score} von ${activeQuestions.length}
+        Fragen gewusst.</p>
 
         <button id="restart">Erneut üben</button>
       </section>
