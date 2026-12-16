@@ -5,6 +5,7 @@ const multipleChoice = document.getElementById("multiple-choice");
 const oralExam = document.getElementById("oral-exam");
 const mistakes = document.getElementById("mistakes");
 const learning = document.getElementById("learning");
+const statistics = document.getElementById("statistics");
 
 let currentQuestion = 0;
 let score = 0;
@@ -12,23 +13,32 @@ let activeQuestions = [];
 let activeMode = "multiple-choice";
 let activeCategory = "all";
 
-// Fragen und Antworten zufällig mischen
+// ------------------------------------
+// FRAGEN UND ANTWORTEN MISCHEN
+// ------------------------------------
+
 function shuffleArray(array) {
-    const shuffled = [...array];
-  
-    for (let i = shuffled.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-  
-      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-    }
-  
-    return shuffled;
+  const shuffled = [...array];
+
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+
+    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
   }
 
-// Gespeicherte Fehler laden
+  return shuffled;
+}
+
+// ------------------------------------
+// FEHLERTRAINING SPEICHERN
+// ------------------------------------
+
 function loadMistakes() {
   try {
-    const saved = JSON.parse(localStorage.getItem("medicalUxMistakes"));
+    const saved = JSON.parse(
+      localStorage.getItem("medicalUxMistakes")
+    );
+
     return Array.isArray(saved) ? saved : [];
   } catch {
     return [];
@@ -37,12 +47,13 @@ function loadMistakes() {
 
 let mistakeIds = loadMistakes();
 
-// Fehlerliste speichern
 function saveMistakes() {
-  localStorage.setItem("medicalUxMistakes", JSON.stringify(mistakeIds));
+  localStorage.setItem(
+    "medicalUxMistakes",
+    JSON.stringify(mistakeIds)
+  );
 }
 
-// Frage als Fehler speichern
 function addMistake(id) {
   if (!mistakeIds.includes(id)) {
     mistakeIds.push(id);
@@ -50,13 +61,57 @@ function addMistake(id) {
   }
 }
 
-// Frage aus Fehlerliste entfernen
 function removeMistake(id) {
   mistakeIds = mistakeIds.filter(savedId => savedId !== id);
   saveMistakes();
 }
 
-// Lernmodi auswählen
+// ------------------------------------
+// LERNSTATISTIK SPEICHERN
+// ------------------------------------
+
+function loadStats() {
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem("medicalUxStats")
+    );
+
+    if (
+      saved &&
+      Number.isFinite(saved.total) &&
+      Number.isFinite(saved.correct)
+    ) {
+      return saved;
+    }
+  } catch {
+    // Noch keine gültige Statistik gespeichert
+  }
+
+  return {
+    total: 0,
+    correct: 0
+  };
+}
+
+let learningStats = loadStats();
+
+function saveAnswer(isCorrect) {
+  learningStats.total++;
+
+  if (isCorrect) {
+    learningStats.correct++;
+  }
+
+  localStorage.setItem(
+    "medicalUxStats",
+    JSON.stringify(learningStats)
+  );
+}
+
+// ------------------------------------
+// STARTSEITE / LERNMODI
+// ------------------------------------
+
 multipleChoice.addEventListener("click", () => {
   startGame("multiple-choice");
 });
@@ -73,7 +128,14 @@ learning.addEventListener("click", () => {
   showLearning();
 });
 
-// Einheitlicher Zurück-Button
+statistics.addEventListener("click", () => {
+  showStatistics();
+});
+
+// ------------------------------------
+// NAVIGATION
+// ------------------------------------
+
 function backButton() {
   return `
     <button class="back-button" onclick="goHome()">
@@ -82,31 +144,42 @@ function backButton() {
   `;
 }
 
-function progressBar() {
-    const total = activeQuestions.length;
-    const current = currentQuestion + 1;
-    const progress = (current / total) * 100;
-  
-    return `
-      <div class="quiz-progress">
-        <div class="progress-info">
-          <span>Frage ${current} von ${total}</span>
-          <span>${Math.round(progress)} %</span>
-        </div>
-  
-        <div class="progress-track">
-          <div class="progress-fill" style="width: ${progress}%"></div>
-        </div>
-      </div>
-    `;
-  }
-  
-
 function goHome() {
   location.reload();
 }
 
-// Spielmodus starten
+// ------------------------------------
+// FORTSCHRITTSANZEIGE
+// ------------------------------------
+
+function progressBar() {
+  const total = activeQuestions.length;
+  const current = currentQuestion + 1;
+  const progress = total > 0
+    ? (current / total) * 100
+    : 0;
+
+  return `
+    <div class="quiz-progress">
+      <div class="progress-info">
+        <span>Frage ${current} von ${total}</span>
+        <span>${Math.round(progress)} %</span>
+      </div>
+
+      <div class="progress-track">
+        <div
+          class="progress-fill"
+          style="width: ${progress}%"
+        ></div>
+      </div>
+    </div>
+  `;
+}
+
+// ------------------------------------
+// SPIELMODUS STARTEN
+// ------------------------------------
+
 function startGame(mode) {
   activeMode = mode;
   currentQuestion = 0;
@@ -123,8 +196,8 @@ function startGame(mode) {
 
   if (mode === "mistakes") {
     activeQuestions = shuffleArray(
-        questions.filter(q => mistakeIds.includes(q.id))
-      );
+      questions.filter(q => mistakeIds.includes(q.id))
+    );
 
     if (activeQuestions.length === 0) {
       showEmptyMistakes();
@@ -134,7 +207,10 @@ function startGame(mode) {
   }
 }
 
-// Themenauswahl
+// ------------------------------------
+// THEMENAUSWAHL
+// ------------------------------------
+
 function showCategorySelection() {
   app.innerHTML = `
     <section class="quiz">
@@ -166,7 +242,6 @@ function showCategorySelection() {
   });
 }
 
-// Quiz mit ausgewähltem Thema starten
 function startQuiz(category) {
   activeMode = "multiple-choice";
   activeCategory = category;
@@ -176,6 +251,7 @@ function startQuiz(category) {
       ? questions
       : questions.filter(q => q.category === category)
   );
+
   currentQuestion = 0;
   score = 0;
 
@@ -183,6 +259,7 @@ function startQuiz(category) {
     app.innerHTML = `
       <section class="quiz">
         ${backButton()}
+
         <h2>Keine Fragen vorhanden</h2>
         <p>Für dieses Thema gibt es noch keine Fragen.</p>
       </section>
@@ -193,31 +270,38 @@ function startQuiz(category) {
   showQuestion();
 }
 
-// Multiple-Choice-Frage anzeigen
+// ------------------------------------
+// MULTIPLE CHOICE / FEHLERTRAINING
+// ------------------------------------
+
 function showQuestion() {
   const q = activeQuestions[currentQuestion];
 
+  // Antwortmöglichkeiten mischen,
+  // ursprüngliche Position aber merken
   const shuffledAnswers = shuffleArray(
     q.answers.map((answer, index) => ({
       text: answer,
       originalIndex: index
     }))
   );
-  
+
   app.innerHTML = `
     <section class="quiz">
       ${backButton()}
-
       ${progressBar()}
+
       <h2>${q.question}</h2>
-      
+
       <div class="answers">
-      ${shuffledAnswers.map(answer => `
-      <button class="answer" data-index="${answer.originalIndex}">
-        ${answer.text}
-      </button>
-    `).join("")}
-    
+        ${shuffledAnswers.map(answer => `
+          <button
+            class="answer"
+            data-index="${answer.originalIndex}"
+          >
+            ${answer.text}
+          </button>
+        `).join("")}
       </div>
 
       <div id="feedback"></div>
@@ -231,7 +315,6 @@ function showQuestion() {
   });
 }
 
-// Antwort prüfen
 function checkAnswer(selected) {
   const q = activeQuestions[currentQuestion];
   const info = lerninhalte[q.topic];
@@ -239,11 +322,14 @@ function checkAnswer(selected) {
 
   const isCorrect = selected === q.correct;
 
+  // Antwort für Statistik speichern
+  saveAnswer(isCorrect);
+
   if (isCorrect) {
     score++;
 
-    // Im Fehlertraining richtig beantwortet:
-    // Fehler aus der Liste entfernen
+    // Im Fehlertraining richtig beantwortete
+    // Frage aus der Fehlerliste entfernen
     if (activeMode === "mistakes") {
       removeMistake(q.id);
     }
@@ -265,11 +351,16 @@ function checkAnswer(selected) {
 
   feedback.innerHTML = `
     <p>
-      <strong>${isCorrect ? "Richtig!" : "Leider falsch."}</strong>
+      <strong>
+        ${isCorrect ? "Richtig!" : "Leider falsch."}
+      </strong>
     </p>
 
     ${!isCorrect ? `
-      <p><strong>Richtige Antwort:</strong> ${q.answers[q.correct]}</p>
+      <p>
+        <strong>Richtige Antwort:</strong>
+        ${q.answers[q.correct]}
+      </p>
     ` : ""}
 
     <div class="learning-info">
@@ -293,15 +384,21 @@ function checkAnswer(selected) {
   });
 }
 
-// Quiz-Ergebnis
+// ------------------------------------
+// QUIZ-ERGEBNIS
+// ------------------------------------
+
 function showResult() {
   app.innerHTML = `
     <section class="quiz">
       ${backButton()}
 
       <h2>Quiz abgeschlossen!</h2>
-      <p>Du hast ${score} von ${activeQuestions.length}
-      Fragen richtig beantwortet.</p>
+
+      <p>
+        Du hast ${score} von ${activeQuestions.length}
+        Fragen richtig beantwortet.
+      </p>
 
       <button id="restart">Erneut spielen</button>
     </section>
@@ -316,7 +413,10 @@ function showResult() {
   });
 }
 
-// Ansicht, wenn keine Fehler gespeichert sind
+// ------------------------------------
+// LEERES FEHLERTRAINING
+// ------------------------------------
+
 function showEmptyMistakes() {
   app.innerHTML = `
     <section class="quiz">
@@ -324,13 +424,20 @@ function showEmptyMistakes() {
 
       <h2>Keine Fehler vorhanden!</h2>
       <p>Du hast aktuell keine Fragen im Fehlertraining.</p>
-      <p>Beantworte Fragen im Multiple-Choice-Quiz oder
-      in der mündlichen Prüfung, um hier gezielt zu üben.</p>
+
+      <p>
+        Beantworte Fragen im Multiple-Choice-Quiz
+        oder in der mündlichen Prüfung,
+        um hier gezielt zu üben.
+      </p>
     </section>
   `;
 }
 
-// Lernskript
+// ------------------------------------
+// LERNSKRIPT
+// ------------------------------------
+
 function showLearning() {
   app.innerHTML = `
     <section class="quiz">
@@ -343,28 +450,40 @@ function showLearning() {
         <div class="learning-info">
           <h3>${info.titel}</h3>
           <p>${info.definition}</p>
-          <p><strong>Merksatz:</strong> ${info.merksatz}</p>
-          <p><strong>Beispiel:</strong> ${info.beispiel}</p>
+          <p>
+            <strong>Merksatz:</strong>
+            ${info.merksatz}
+          </p>
+          <p>
+            <strong>Beispiel:</strong>
+            ${info.beispiel}
+          </p>
         </div>
       `).join("")}
     </section>
   `;
 }
 
-// Mündliche Prüfung
+// ------------------------------------
+// MÜNDLICHE PRÜFUNG
+// ------------------------------------
+
 function showOralQuestion() {
   const q = activeQuestions[currentQuestion];
 
   app.innerHTML = `
     <section class="quiz">
       ${backButton()}
-
       ${progressBar()}
+
       <h2>${q.question}</h2>
-      
+
       <p>Beantworte die Frage laut in eigenen Worten.</p>
 
-      <button id="show-answer">Musterantwort anzeigen</button>
+      <button id="show-answer">
+        Musterantwort anzeigen
+      </button>
+
       <div id="oral-feedback"></div>
     </section>
   `;
@@ -374,7 +493,6 @@ function showOralQuestion() {
   });
 }
 
-// Musterantwort anzeigen
 function showOralAnswer() {
   const q = activeQuestions[currentQuestion];
   const info = lerninhalte[q.topic];
@@ -399,16 +517,24 @@ function showOralAnswer() {
 
   document.getElementById("known").addEventListener("click", () => {
     score++;
+
+    // Richtige Antwort für Statistik speichern
+    saveAnswer(true);
+
     nextOralQuestion();
   });
 
   document.getElementById("not-known").addEventListener("click", () => {
+    // Frage für Fehlertraining speichern
     addMistake(q.id);
+
+    // Falsche Antwort für Statistik speichern
+    saveAnswer(false);
+
     nextOralQuestion();
   });
 }
 
-// Nächste mündliche Frage
 function nextOralQuestion() {
   currentQuestion++;
 
@@ -420,8 +546,11 @@ function nextOralQuestion() {
         ${backButton()}
 
         <h2>Mündliche Prüfung abgeschlossen!</h2>
-        <p>Du hast ${score} von ${activeQuestions.length}
-        Fragen gewusst.</p>
+
+        <p>
+          Du hast ${score} von ${activeQuestions.length}
+          Fragen gewusst.
+        </p>
 
         <button id="restart">Erneut üben</button>
       </section>
@@ -431,4 +560,52 @@ function nextOralQuestion() {
       startGame("oral-exam");
     });
   }
+}
+
+// ------------------------------------
+// LERNSTATISTIK
+// ------------------------------------
+
+function showStatistics() {
+  const total = learningStats.total;
+  const correct = learningStats.correct;
+  const incorrect = total - correct;
+
+  const successRate = total > 0
+    ? Math.round((correct / total) * 100)
+    : 0;
+
+  app.innerHTML = `
+    <section class="quiz">
+      ${backButton()}
+
+      <h2>Mein Lernfortschritt</h2>
+      <p>Deine bisherigen Lernergebnisse im Überblick.</p>
+
+      <div class="learning-info">
+        <h3>Beantwortete Fragen</h3>
+        <p>${total}</p>
+      </div>
+
+      <div class="learning-info">
+        <h3>Richtige Antworten</h3>
+        <p>${correct}</p>
+      </div>
+
+      <div class="learning-info">
+        <h3>Falsche Antworten</h3>
+        <p>${incorrect}</p>
+      </div>
+
+      <div class="learning-info">
+        <h3>Erfolgsquote</h3>
+        <p>${successRate} %</p>
+      </div>
+
+      <div class="learning-info">
+        <h3>Offene Fehlerfragen</h3>
+        <p>${mistakeIds.length}</p>
+      </div>
+    </section>
+  `;
 }
